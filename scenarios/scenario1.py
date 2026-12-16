@@ -31,6 +31,10 @@ def simulate( arr, fast, svc, counters, pooled, flexible): #there are 3 counters
     n=len(arr)
     key= np.zeros(n, int) if pooled else np.where(fast, 0,1) #0 it's for fast pass and 1 for standard
     allowed_line= {'A': [0], "F": [0,1] if flexible else [0], "S": [1] } # allows the students to go to their respective lines --> and I added the flexible for scenario 3 
+
+
+
+    
     queues= [deque(), deque()] #two waiting lines for fast pass and standard
     busy = [0]*len(counters)
     wait = np.full(n, np.nan); finish = np.full(n, np.nan)             
@@ -107,3 +111,5 @@ hdr = f"{'Scenario':22}{'wait fast':>10}{'wait standard':>10}{'wait ALL':>10}{'p
 print(hdr); print("-"*len(hdr))
 print(f"{'Baseline':22}{avg_base('wait_fast'):10.1f}{avg_base('wait_std'):10.1f}{avg_base('wait_all'):10.1f}"
       f"{avg_base('p90_fast'):10.1f}{avg_base('p90_std'):10.1f}{avg_base('served'):8.0f}{avg_base('revenue'):10.0f}{avg_base('last_finish'):10.1f}")
+
+

@@ -17,32 +17,42 @@ service_shape= 4 #instead of using the exponential I saw that using gamma is mor
 seed= 45 #we settle a sort of baseline for it to be reproductible accross the 3 scenarios
 #core function 
 
-def make_students(rng):
+def make_students(rng): #here we pick between 0,1 and 2 corresponding to each time window of 30 minutes
     seg= rng.choice(3, size= N_students, p=[13*30/1500, 24*30/1500, 13*30/1500 ]) #the probability of students into differents time blocks (12:oo - 12:30 = 26%, 12:30- 13:00 = 48%, 13:00 - 13:30 = 26%)
-    starts= np.array([0,30,60])[seg]
-    arr= np.sort (starts + rng.uniform(0,30, N_students)) #arrival times of students sorted
-    fast= np.zeros(N_students, bool) #starts with everyone having the standard plan 
-    fast[rng.choice(N_students, int(N_students*fast_pass), replace= False)]= True #it assigns randomly the fast pass to the standard students
+    starts= np.array([0,30,60])[seg] #it converts the blocks into actual minutes
+    arr= np.sort (starts + rng.uniform(0,30, N_students)) #arrival times of students sorted from the earliest to latest
+    fast= np.zeros(N_students, bool) #starts with everyone having the standard plan (False values)
+    fast[rng.choice(N_students, int(N_students*fast_pass), replace= False)]= True #it assigns randomly the fast pass to the students
     svc= rng.gamma(service_shape, service_time/service_shape, N_students)
-    return arr, fast, svc
+    return arr, fast, svc #sends back arrivals, fast pass and service time
+
+
+#core function 
+
+def make_students(rng): #here we pick between 0,1 and 2 corresponding to each time window of 30 minutes
+    seg= rng.choice(3, size= N_students, p=[13*30/1500, 24*30/1500, 13*30/1500 ]) #the probability of students into differents time blocks (12:oo - 12:30 = 26%, 12:30- 13:00 = 48%, 13:00 - 13:30 = 26%)
+    starts= np.array([0,30,60])[seg] #it converts the blocks into actual minutes
+    arr= np.sort (starts + rng.uniform(0,30, N_students)) #arrival times of students sorted from the earliest to latest
+    fast= np.zeros(N_students, bool) #starts with everyone having the standard plan (False values)
+    fast[rng.choice(N_students, int(N_students*fast_pass), replace= False)]= True #it assigns randomly the fast pass to the students
+    svc= rng.gamma(service_shape, service_time/service_shape, N_students)
+    return arr, fast, svc #sends back arrivals, fast pass and service time
 
 
 def simulate( arr, fast, svc, counters, pooled, flexible): #there are 3 counters but 1 queue (we assume everyone here has the standard pass to compare later on)
-    n=len(arr)
-    key= np.zeros(n, int) if pooled else np.where(fast, 0,1) #0 it's for fast pass and 1 for standard
-    allowed_line= {'A': [0], "F": [0,1] if flexible else [0], "S": [1] } # allows the students to go to their respective lines --> and I added the flexible for scenario 3 
-
-
-
+    n=len(arr) #1500 students between 12:00 - 13h30
     
+    key= np.zeros(n, int) if pooled else np.where(fast, 0,1) #pool=True means that everyone goes into the same queuing line, but when pooled=False there is the queue line for standard students (1) and fast pass (0)
+    allowed_line= {'A': [0], "F": [0,1] if flexible else [0], "S": [1] } # allows the students to go to their respective lines --> and I added the flexible for scenario 3 
     queues= [deque(), deque()] #two waiting lines for fast pass and standard
-    busy = [0]*len(counters)
-    wait = np.full(n, np.nan); finish = np.full(n, np.nan)             
-    t, nxt, done= 0,0,0
+    busy = [0]*len(counters) #tracks when each counter is free so a student can go in 
+    wait = np.full(n, np.nan); finish = np.full(n, np.nan)     #this records every student wait time and finish time        
+    t, nxt, done= 0,0,0 #t: is the current time on the clock, next: next student to arrive, done: students served so far
+    
     while done < n:                                                    # Keep going until all n students are served
         while nxt < n and arr[nxt] <= t:                               # Add all students who have arrived by time t
-            queues[key[nxt]].append(nxt); nxt += 1
-        for c, typ in enumerate(counters):                             # Check each counter c and its type typ
+            queues[key[nxt]].append(nxt); nxt += 1 #put the next student into their assigned queue and move to the next student
+        for c, typ in enumerate(counters):                             # Check each counter c and its type type (baseline, fast pass, standard)
             if busy[c] <= t:                                           # Counter is free at time t
                 for q in allowed_line[typ]:                                 # Check allowed queues in priority order
                     if queues[q]:                                      # If someone is waiting in queue q
@@ -56,8 +66,7 @@ def simulate( arr, fast, svc, counters, pooled, flexible): #there are 3 counters
         t = min(cand) if cand else t                                   # Jump clock t to the very next event
     return wait, finish
 
-
-def baseline(arr, fast, svc):   # one shared queue
+def baseline(arr, fast, svc):   # no pass, 3 counters, one shared queue
     return simulate(arr, fast, svc, counters="AAA", pooled=True,  flexible=False)
 
 def scenario1(arr, fast, svc):  # 2 fast / 1 standard (rigid)
@@ -84,32 +93,35 @@ def metrics(wait, finish, fast, pooled):
     )
 
 
+#FOR THE BASELINE, SCENARIO 1,2 AND 3 --> the results are in the google doc
 
-#baseline --> the actual case no fast pass
-rng = np.random.default_rng(seed)                                      
-results_base = []                                                      
-curve_base = []                                                        
-pool_base = {"fast": [], "std": []}                                    # Stores individual waits for first 50 runs
+def baseline(arr, fast, svc):   # no pass, 3 counters, one shared queue
+    return simulate(arr, fast, svc, counters="AAA", pooled=True,  flexible=False)
 
-for rep in range(N_reps):                                              # Repeat across 500 simulated days
-    arr, fast, svc = make_students(rng)                                # Generate one day of 1,500 students
-    w, f = simulate(arr, fast, svc, counters=["A", "A", "A"], pooled=True, flexible=False)  # 3 shared counters, 1 queue
-    results_base.append(metrics(w, f, fast, pooled=True))              # Compute and save metrics for this day
-    bins = np.minimum(arr.astype(int), service_time-1)                     # Arrival minute bucket (0 to 89)
-    bins = np.minimum(arr.astype(int), 90 - 1)                         # Arrival minute bucket (0 to 89)
-    curve_base.append([w[(bins == m) & fast].mean() if ((bins == m) & fast).any() else np.nan for m in range(90)] +
-                      [w[(bins == m) & ~fast].mean() if ((bins == m) & ~fast).any() else np.nan for m in range(90)])
-    if rep < 50:
-        pool_base["fast"].append(w[fast]); pool_base["std"].append(w[~fast])                                                       
+rng = np.random.default_rng(seed)#fixed initial number to compare accross the 3 scenarios, makes a random number of students
+results = {s: [] for s in names}
+curve = {s: [] for s in names}          # mean wait by arrival minute
+pool = {s: {"fast": [], "std": []} for s in names} #stores tbe individual wait times for the first rounds to check if the students are well distributed accross all of the service
+for rep in range(N_reps): #repeat the lunch rush 500 times
+    arr, fast, svc = make_students(rng)
+    for name, run in zip(names, runners): #run the exact scenario for all of the students 
+        w, f = run(arr, fast, svc)
+        results[name].append(metrics(w, f, fast, name == names[0])) #you get the waiting time and the finish time
+        bins = np.minimum(arr.astype(int), service_time-1)
+        curve_base.append([w[(bins == m) & fast].mean() if ((bins == m) & fast).any() else np.nan for m in range(90)] +
+                              [w[(bins == m) & ~fast].mean() if ((bins == m) & ~fast).any() else np.nan for m in range(90)]) #to append average wait per arrival minute of all the students
+        if rep < 50: #we keep the data for the first 50 runs 
+            pool[name]["fast"].append(w[fast]); pool[name]["std"].append(w[~fast]) #saves fast pass and standard pass waiting times
 
-def avg_base(k): return np.mean([r[k] for r in results_base])          # Average of metric k across all 500 runs
-def sd_base(k):  return np.std([r[k] for r in results_base])           # Standard deviation of metric k across 500 runs
+def avg(name, k): return np.mean([r[k] for r in results[name]]) #collects the metric k from every simulation (like the wait fast pass, wait all, revenue) returns the average of each variable for all of 500 days
+def sd(name, k):  return np.std([r[k] for r in results[name]]) #and this helps us see the deviation of variation of differents days so it's more precise, because there are days that people wait longer...
 
-
-print(f"\nService time = {service_sec}s | {N_reps} replications | averages\n")
-hdr = f"{'Scenario':22}{'wait fast':>10}{'wait standard':>10}{'wait ALL':>10}{'p90 fast':>10}{'p90 std':>10}{'served':>8}{'revenue':>10}{'end (min)':>10}"
+# ---------------- table ----------------
+print(f"\nService time = {service_sec}s | {N_reps} simulations\n")
+hdr = f"{'Scenario':22}{'wait fast':>10}{' wait standard':>10}{' wait ALL':>10}{' p90 fast':>10}{' p90 std':>10}{' served':>8}{'revenue':>10}{' end (min)':>10}"
 print(hdr); print("-"*len(hdr))
-print(f"{'Baseline':22}{avg_base('wait_fast'):10.1f}{avg_base('wait_std'):10.1f}{avg_base('wait_all'):10.1f}"
-      f"{avg_base('p90_fast'):10.1f}{avg_base('p90_std'):10.1f}{avg_base('served'):8.0f}{avg_base('revenue'):10.0f}{avg_base('last_finish'):10.1f}")
+for s in names:
+    print(f"{s:22}{avg(s,'wait_fast'):10.1f}{avg(s,'wait_std'):10.1f}{avg(s,'wait_all'):10.1f}"
+          f"{avg(s,'p90_fast'):10.1f}{avg(s,'p90_std'):10.1f}{avg(s,'served'):8.0f}{avg(s,'revenue'):10.0f}{avg(s,'last_finish'):10.1f}")
 
 

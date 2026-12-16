@@ -59,6 +59,10 @@ import scipy.optimize as spo
 from scipy.integrate import solve_ivp
 from scipy.interpolate import InterpolatedUnivariateSpline, interp1d
 
+# NumPy 2 displays scalars like np.float64(1.5); show them as 1.5,
+# as in the book
+np.set_printoptions(legacy="1.25")
+
 # Input validation helpers
 
 
@@ -1091,11 +1095,12 @@ def vector_cross(v, w):
         raise ValueError("Vectors must have the same length for cross product")
     if len(v) not in (2, 3):
         raise ValueError("Cross product only defined for 2D or 3D vectors")
-    res = np.cross(v, w)
     if len(v) == 3:
-        return Vector(*res)
+        return Vector(*np.cross(v, w))
     else:
-        return res
+        # NumPy 2.x no longer supports np.cross for 2D vectors
+        v, w = np.asarray(v), np.asarray(w)
+        return v[0] * w[1] - v[1] * w[0]
 
 
 def vector_proj(v, w):

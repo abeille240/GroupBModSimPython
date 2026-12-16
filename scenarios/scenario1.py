@@ -53,7 +53,7 @@ def simulate( arr, fast, svc, counters, pooled, flexible): #there are 3 counters
     return wait, finish
 
 
-def baseline(arr, fast, svc):   # no pass, 3 counters, one shared queue
+def baseline(arr, fast, svc):   # one shared queue
     return simulate(arr, fast, svc, counters="AAA", pooled=True,  flexible=False)
 
 def scenario1(arr, fast, svc):  # 2 fast / 1 standard (rigid)

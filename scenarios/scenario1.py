@@ -15,17 +15,6 @@ N_students= 1500
 N_reps= 500
 service_shape= 4 #instead of using the exponential I saw that using gamma is more accurate
 seed= 45 #we settle a sort of baseline for it to be reproductible accross the 3 scenarios
-#core function 
-
-def make_students(rng): #here we pick between 0,1 and 2 corresponding to each time window of 30 minutes
-    seg= rng.choice(3, size= N_students, p=[13*30/1500, 24*30/1500, 13*30/1500 ]) #the probability of students into differents time blocks (12:oo - 12:30 = 26%, 12:30- 13:00 = 48%, 13:00 - 13:30 = 26%)
-    starts= np.array([0,30,60])[seg] #it converts the blocks into actual minutes
-    arr= np.sort (starts + rng.uniform(0,30, N_students)) #arrival times of students sorted from the earliest to latest
-    fast= np.zeros(N_students, bool) #starts with everyone having the standard plan (False values)
-    fast[rng.choice(N_students, int(N_students*fast_pass), replace= False)]= True #it assigns randomly the fast pass to the students
-    svc= rng.gamma(service_shape, service_time/service_shape, N_students)
-    return arr, fast, svc #sends back arrivals, fast pass and service time
-
 
 #core function 
 

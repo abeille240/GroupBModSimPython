@@ -105,7 +105,7 @@ for rep in range(N_reps): #repeat the lunch rush 500 times
 def avg(name, k): return np.mean([r[k] for r in results[name]]) #collects the metric k from every simulation (like the wait fast pass, wait all, revenue) returns the average of each variable for all of 500 days
 def sd(name, k):  return np.std([r[k] for r in results[name]]) #and this helps us see the deviation of variation of differents days so it's more precise, because there are days that people wait longer...
 
-# ---------------- table ----------------
+# table results 
 print(f"\nService time = {service_sec}s | {N_reps} simulations\n")
 hdr = f"{'Scenario':22}{'wait fast':>10}{' wait standard':>10}{' wait ALL':>10}{' p90 fast':>10}{' p90 std':>10}{' served':>8}{'revenue':>10}{' end (min)':>10}"
 print(hdr); print("-"*len(hdr))
